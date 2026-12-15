@@ -1,0 +1,18 @@
+# Overrides the base ConfigMap values for the laptop.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: counter-config
+data:
+  APP_ENV: local
+  AUTH_MODE: dev                 # fake sign-in form, local only
+  DYNAMODB_TABLE: counter-local
+  DYNAMODB_ENDPOINT: http://dynamodb-local:8000
+  CREATE_TABLE: "true"
+  COOKIE_SECURE: "false"         # plain http on localhost
+  # kind reaches pods through a NodePort, which balances per TCP *connection*
+  # (layer 4). Browsers reuse one connection, so every click would hit the
+  # same pod. Closing the connection after each response makes each click
+  # pick a pod again. On AWS the load balancer works per *request* (layer 7),
+  # so this is not needed there.
+  CLOSE_CONNECTIONS: "true"

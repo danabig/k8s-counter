@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: counter-config
+data:
+  APP_ENV: staging
+  AUTH_MODE: cognito
+  DYNAMODB_TABLE: counter-staging
+  # Filled in from Terraform outputs in Phase 3:
+  COGNITO_REGION: us-east-1
+  COGNITO_USER_POOL_ID: TODO
+  COGNITO_CLIENT_ID: TODO
+  COGNITO_DOMAIN: TODO
+  PUBLIC_URL: TODO

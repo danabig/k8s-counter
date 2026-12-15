@@ -1,0 +1,42 @@
+# Local overlay: the base plus what a laptop cluster (kind) needs.
+#   kubectl apply -k k8s/overlays/local
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: local                 # every object goes into the "local" namespace
+
+resources:
+  - namespace.yaml
+  - ../../base                   # start from the shared YAML
+  - dynamodb-local.yaml          # a fake DynamoDB running inside the cluster
+
+replicas:
+  - name: counter
+    count: 3                     # 3 pods across kind's 2 worker nodes
+
+images:
+  - name: counter
+    newName: counter
+    newTag: local                # built and loaded by scripts/kind-up.sh
+
+# Secrets for local use only. On AWS this Secret is created by hand or by CI,
+# never committed. The generator adds a hash to the name, so changing a value
+# rolls the pods automatically.
+secretGenerator:
+  - name: counter-secrets
+    literals:
+      - SESSION_SECRET=local-dev-secret
+      - AWS_ACCESS_KEY_ID=local           # DynamoDB Local accepts any keys
+      - AWS_SECRET_ACCESS_KEY=local
+
+patches:
+  - path: config.yaml
+  - path: service-nodeport.yaml
+  - target: { kind: HorizontalPodAutoscaler, name: counter }
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 3
+      - op: replace
+        path: /spec/maxReplicas
+        value: 6

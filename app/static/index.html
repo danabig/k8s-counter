@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>k8s counter</title>
+<style>
+  :root { --ink:#1d1d1f; --quiet:#6e6e73; --line:#e5e5ea; --accent:#2f6fde; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, sans-serif; color:var(--ink); background:#f7f7f8; }
+  .banner { padding:8px 16px; font-weight:600; text-align:center; display:none; }
+  .banner.staging { display:block; background:#ffd60a; }
+  .banner.local { display:block; background:#d0e2ff; }
+  main { max-width:760px; margin:0 auto; padding:24px 16px; }
+  header { display:flex; justify-content:space-between; align-items:center; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; margin-top:16px; }
+  .count { font-size:72px; font-weight:700; line-height:1; margin:8px 0 16px; }
+  button { font-size:18px; padding:12px 28px; border-radius:10px; border:0; background:var(--accent); color:#fff; cursor:pointer; }
+  button.secondary { background:#fff; color:var(--ink); border:1px solid var(--line); font-size:14px; padding:8px 14px; }
+  dl { display:grid; grid-template-columns:140px 1fr; gap:6px 12px; margin:0; }
+  dt { color:var(--quiet); } dd { margin:0; font-family: ui-monospace, monospace; }
+  .strip { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
+  .chip { width:28px; height:28px; border-radius:6px; }
+  .legend { display:flex; flex-wrap:wrap; gap:12px; margin-top:12px; font-size:13px; font-family: ui-monospace, monospace; }
+  .legend span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; background:var(--c); }
+  .quiet { color:var(--quiet); font-size:14px; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<div id="banner" class="banner"></div>
+<main>
+  <header>
+    <h1>Kubernetes counter</h1>
+    <div id="account" class="quiet"></div>
+  </header>
+
+  <section class="card" id="counter-card">
+    <div class="quiet" id="hello">Loading…</div>
+    <div class="count" id="count">–</div>
+    <button id="inc">+1</button>
+    <label class="quiet" style="margin-left:16px"><input type="checkbox" id="auto"> auto-click every 0.5 s</label>
+  </section>
+
+  <section class="card">
+    <h3 style="margin-top:0">Served by</h3>
+    <dl>
+      <dt>Pod</dt><dd id="pod">–</dd>
+      <dt>Pod IP</dt><dd id="pod_ip">–</dd>
+      <dt>Node</dt><dd id="node">–</dd>
+      <dt>Namespace</dt><dd id="namespace">–</dd>
+      <dt>Version</dt><dd id="version">–</dd>
+      <dt>Pod uptime</dt><dd id="uptime">–</dd>
+      <dt>Request id</dt><dd id="request_id">–</dd>
+    </dl>
+  </section>
+
+  <section class="card">
+    <h3 style="margin-top:0">Last 30 responses, one colour per pod</h3>
+    <div class="strip" id="strip"></div>
+    <div class="legend" id="legend"></div>
+    <p class="quiet">Every click is a new request. The load balancer (a Kubernetes Service) picks a ready pod each time,
+      so the colours change. Try scaling the Deployment or deleting a pod while auto-click is on.</p>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const palette = ["#2f6fde", "#e8590c", "#2b8a3e", "#ae3ec9", "#c92a2a", "#0b7285", "#e67700", "#5c7cfa"];
+const podColor = {};
+const history = [];
+let signedIn = false;
+
+function colorFor(pod) {
+  if (!(pod in podColor)) podColor[pod] = palette[Object.keys(podColor).length % palette.length];
+  return podColor[pod];
+}
+
+function showServedBy(data) {
+  const s = data.served_by;
+  for (const k of ["pod", "pod_ip", "node", "namespace", "version"]) $(k).textContent = s[k];
+  $("uptime").textContent = s.uptime_seconds + " s";
+  $("request_id").textContent = data.request_id;
+  const banner = $("banner");
+  banner.className = "banner " + s.environment;
+  banner.textContent = s.environment.toUpperCase() + " environment";
+  history.push(s.pod);
+  if (history.length > 30) history.shift();
+  $("strip").innerHTML = history.map(p => `<div class="chip" title="${p}" style="background:${colorFor(p)}"></div>`).join("");
+  $("legend").innerHTML = Object.keys(podColor).map(p => `<span style="--c:${podColor[p]}">${p}</span>`).join("");
+}
+
+async function load() {
+  const data = await (await fetch("/api/me")).json();
+  signedIn = !!data.user;
+  if (signedIn) {
+    $("account").innerHTML = `${data.user.email} · <a href="/logout">Sign out</a>`;
+    $("hello").textContent = "Your counter";
+    $("count").textContent = data.count;
+    $("inc").disabled = false;
+  } else {
+    $("account").innerHTML = `<a href="/login">Sign in</a>`;
+    $("hello").innerHTML = `<a href="/login">Sign in</a> to get your own counter.`;
+    $("inc").disabled = true;
+  }
+  showServedBy(data);
+}
+
+async function increment() {
+  if (!signedIn) return;
+  const res = await fetch("/api/increment", { method: "POST" });
+  if (!res.ok) { $("hello").textContent = `Error ${res.status}, see the logs`; return; }
+  const data = await res.json();
+  $("count").textContent = data.count;
+  showServedBy(data);
+}
+
+$("inc").addEventListener("click", increment);
+let timer = null;
+$("auto").addEventListener("change", (e) => {
+  clearInterval(timer);
+  if (e.target.checked) timer = setInterval(increment, 500);
+});
+load();
+</script>
+</body>
+</html>

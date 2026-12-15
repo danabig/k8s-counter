@@ -1,0 +1,12 @@
+# PodDisruptionBudget: during voluntary disruptions (draining a node for an
+# upgrade), Kubernetes must keep at least this many pods running.
+# Try it:  kubectl drain <node> --ignore-daemonsets
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: counter
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: counter

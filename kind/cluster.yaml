@@ -1,0 +1,15 @@
+# A local Kubernetes cluster made of Docker containers: 1 control plane
+# (the "brain": API server, scheduler) and 2 worker nodes (run your pods).
+#   kind create cluster --config kind/cluster.yaml
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: counter
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      # localhost:8080 on your laptop -> port 30080 on the cluster, where the
+      # counter Service listens as a NodePort (k8s/overlays/local).
+      - containerPort: 30080
+        hostPort: 8080
+  - role: worker
+  - role: worker

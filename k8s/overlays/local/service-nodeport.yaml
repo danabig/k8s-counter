@@ -1,0 +1,13 @@
+# Expose the Service on port 30080 of every node. kind maps that port to
+# http://localhost:8080 on your laptop (see kind/cluster.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: counter
+spec:
+  type: NodePort
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30080

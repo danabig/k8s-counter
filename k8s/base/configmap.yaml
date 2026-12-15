@@ -1,0 +1,14 @@
+# Non-secret settings, injected into the pods as environment variables.
+# Overlays replace these values per environment.
+# Changing a ConfigMap does NOT restart pods; run
+#   kubectl rollout restart deployment/counter -n <namespace>
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: counter-config
+data:
+  APP_ENV: base
+  AUTH_MODE: cognito
+  AWS_REGION: us-east-1
+  DYNAMODB_TABLE: counter-base
+  COOKIE_SECURE: "true"

@@ -1,0 +1,21 @@
+# HorizontalPodAutoscaler: adds pods when average CPU use rises above the
+# target, and removes them when it falls. Needs metrics-server in the cluster.
+# Watch it:  kubectl get hpa -w
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: counter
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: counter
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60     # percent of the CPU *request* (50m)

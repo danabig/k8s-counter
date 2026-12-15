@@ -1,0 +1,82 @@
+# A Deployment keeps N identical pods running and replaces them gradually
+# (a "rolling update") whenever the pod template below changes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: counter
+spec:
+  replicas: 2                      # overlays change this
+  revisionHistoryLimit: 5          # old versions kept for `kubectl rollout undo`
+  selector:
+    matchLabels:
+      app: counter                 # which pods belong to this Deployment
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1                  # start at most 1 extra pod during an update
+      maxUnavailable: 0            # never go below the desired count
+  template:                        # the pod template: every pod is made from this
+    metadata:
+      labels:
+        app: counter
+    spec:
+      serviceAccountName: counter
+      terminationGracePeriodSeconds: 30
+      # Spread replicas across nodes, so losing one node never takes all of them.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: counter
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: web
+          image: counter               # overlays/CI pin the tag, e.g. counter:3f2a9c1
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            # The Downward API: Kubernetes tells the pod facts about itself.
+            # This is how the page knows which pod and node served you.
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: POD_IP
+              valueFrom: { fieldRef: { fieldPath: status.podIP } }
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+          envFrom:
+            - configMapRef:
+                name: counter-config     # settings
+            - secretRef:
+                name: counter-secrets    # SESSION_SECRET etc., never in git
+          # Readiness: may this pod receive traffic? Failing removes it from
+          # the Service, without restarting it.
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          # Liveness: is the process stuck? Failing restarts the container.
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          # requests = what the scheduler reserves on a node for this pod.
+          # limits   = the most it may use. Over the memory limit, it is killed.
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 192Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          lifecycle:
+            # Wait a moment before shutting down, so the load balancer stops
+            # sending new requests first. Avoids errors during rolling updates.
+            preStop:
+              sleep: { seconds: 5 }

@@ -1,0 +1,15 @@
+# A Service gives the pods one stable name and address ("counter" inside the
+# namespace) and spreads traffic across the pods that are READY.
+# Pods come and go with new IPs; the Service finds them by label.
+# Watch it follow the pods:  kubectl get endpointslices -l kubernetes.io/service-name=counter
+apiVersion: v1
+kind: Service
+metadata:
+  name: counter
+spec:
+  selector:
+    app: counter
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

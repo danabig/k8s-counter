@@ -1,0 +1,30 @@
+# Step 1 of the learning path: run the app with plain Docker, no Kubernetes yet.
+#   docker compose up --build --scale app=3
+# Open http://localhost:8080 and click: nginx spreads requests across the
+# 3 app containers, a tiny preview of what a Kubernetes Service does.
+
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:latest
+    command: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
+
+  app:
+    build: .
+    environment:
+      AUTH_MODE: dev
+      APP_ENV: local
+      DYNAMODB_TABLE: counter-local
+      DYNAMODB_ENDPOINT: http://dynamodb:8000
+      CREATE_TABLE: "true"
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: local       # DynamoDB Local accepts any keys
+      AWS_SECRET_ACCESS_KEY: local
+      SESSION_SECRET: local-dev-secret
+    depends_on: [dynamodb]
+    restart: on-failure   # retry if DynamoDB Local is not up yet
+
+  lb:
+    image: nginx:alpine
+    ports: ["8080:80"]
+    volumes: ["./nginx-local.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on: [app]

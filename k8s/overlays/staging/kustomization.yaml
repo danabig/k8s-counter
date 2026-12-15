@@ -1,0 +1,37 @@
+# staging overlay for AWS. Finished in Phase 3/4 with values from Terraform
+# outputs (ECR address, Cognito ids, table name).
+#   kubectl apply -k k8s/overlays/staging
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: staging
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+replicas:
+  - name: counter
+    count: 2
+
+images:
+  - name: counter
+    newName: ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/k8s-counter   # from Terraform output
+    newTag: latest                                                  # CI sets the git commit
+
+# The Secret "counter-secrets" (SESSION_SECRET, COGNITO_CLIENT_SECRET) is
+# created outside git:
+#   kubectl -n staging create secret generic counter-secrets \
+#     --from-literal=SESSION_SECRET=$(openssl rand -hex 32) \
+#     --from-literal=COGNITO_CLIENT_SECRET=...
+
+patches:
+  - path: config.yaml
+  - target: { kind: HorizontalPodAutoscaler, name: counter }
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 2
+      - op: replace
+        path: /spec/maxReplicas
+        value: 4

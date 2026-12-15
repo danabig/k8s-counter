@@ -1,0 +1,30 @@
+# DynamoDB Local: Amazon's emulator, so the laptop cluster needs no AWS
+# account. In-memory, so counters reset when this pod restarts.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dynamodb-local
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: dynamodb-local }
+  template:
+    metadata:
+      labels: { app: dynamodb-local }
+    spec:
+      containers:
+        - name: dynamodb
+          image: amazon/dynamodb-local:latest
+          args: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
+          ports: [{ containerPort: 8000 }]
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dynamodb-local
+spec:
+  selector: { app: dynamodb-local }
+  ports: [{ port: 8000, targetPort: 8000 }]
