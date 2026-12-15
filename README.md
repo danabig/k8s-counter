@@ -3,8 +3,10 @@
 A tiny web app for learning Kubernetes, then Terraform and AWS: sign in, click
 "+1", and see **which pod and which node** answered each click.
 
-This is **Phase 1: everything runs on your laptop, for free.** AWS comes in
-Phase 2.
+**Phase 1** (this page) runs everything on your laptop, for free.
+**Phase 2** builds the AWS side with Terraform: start with
+[docs/aws-account-setup.md](docs/aws-account-setup.md), then
+[infra/README.md](infra/README.md).
 
 ## What you need
 
@@ -84,7 +86,9 @@ k8s/
   overlays/production/AWS production (finished in Phase 4)
 kind/cluster.yaml     the local cluster
 scripts/              kind-up.sh, kind-down.sh
-.github/workflows/    test.yml: tests, YAML check, image build on every push
+.github/workflows/    test.yml: tests, YAML check, image build, Terraform check
+docs/                 aws-account-setup.md
+infra/                Terraform for AWS (see infra/README.md)
 ```
 
 ## Run the tests
@@ -97,7 +101,7 @@ pytest -q
 
 ## What comes next
 
-- **Phase 2:** Terraform creates the AWS side: state bucket, VPC, EKS cluster, ECR.
+- **Phase 2 (code ready):** Terraform creates the AWS side: state bucket, budget, VPC, EKS cluster, ECR, GitHub role, Fluent Bit, and each environment's table, pod role, Cognito pool and log group.
 - **Phase 3:** staging on AWS: Cognito, DynamoDB, the pod's IAM role, and a public URL.
 - **Phase 4:** production, and GitHub Actions deploying with an approval step.
 - **Logs on AWS:** Fluent Bit ships the same JSON lines to CloudWatch.
