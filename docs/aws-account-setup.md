@@ -5,8 +5,8 @@ money is `terraform apply` in `infra/shared`, and you will read its plan first.
 
 The idea behind every step: **the root user is the master key to the account,
 so lock it away and never use it day to day.** You will work as an ordinary
-admin user that signs in through IAM Identity Center and only ever gets
-short-lived credentials, so there are no long-lived access keys on your Mac.
+admin user, and your Mac only ever gets short-lived credentials from
+`aws login`, so there are no long-lived access keys on it.
 
 ## 1. Create the account
 
@@ -45,27 +45,21 @@ short-lived credentials, so there are no long-lived access keys on your Mac.
    cost budget* template, and skip the budget in bootstrap by setting
    `create_budget = false`.
 
-## 4. Create your admin user (IAM Identity Center)
+## 4. Create your admin user (IAM)
 
-IAM Identity Center is AWS's single sign-on. You sign in on a web portal or with
-`aws sso login`, and get credentials that expire after a few hours.
+1. Still as root, open **IAM** > **Users** > **Create user**.
+2. User name: for example `dana-admin`. Tick **Provide user access to the AWS
+   Management Console**, choose a password, and untick *Users must create a new
+   password at next sign-in*.
+3. Permissions: **Attach policies directly** > tick **AdministratorAccess** >
+   **Create user**.
+4. Open the new user > **Security credentials** > **Assign MFA device**.
+5. Copy the **Console sign-in URL** shown on the user's page (it contains your
+   12-digit account id). Sign out of root and sign in there as `dana-admin`.
 
-1. Pick the region **US East (N. Virginia) us-east-1** in the top bar.
-2. Open **IAM Identity Center** > **Enable** (choose the organization instance
-   if asked; this also creates an AWS Organization with your account in it,
-   which is free).
-3. **Users** > **Add user**: a username such as `dana`, your email, your name.
-   Choose to send an email with setup instructions.
-4. **Permission sets** > **Create permission set** > *Predefined* >
-   **AdministratorAccess**. On the next page set the session duration to
-   **4 hours** (long enough for a cluster build).
-5. **AWS accounts** > tick your account > **Assign users or groups** > your user >
-   the `AdministratorAccess` permission set > **Submit**.
-6. Open the invitation email, set a password, and register an MFA device.
-7. Back in IAM Identity Center, copy the **AWS access portal URL** from the
-   dashboard (it looks like `https://d-xxxxxxxxxx.awsapps.com/start`).
-
-Sign out of root. Everything from here uses your new user.
+Everything from here uses this user. (Companies use IAM Identity Center for
+this instead, with many users and accounts; for one person it is more setup
+than it is worth.)
 
 ## 5. Install the tools on your Mac
 
@@ -104,29 +98,35 @@ new terminal.
 
 ## 6. Connect the AWS CLI to your admin user
 
+`aws login` (AWS CLI 2.32 or newer) signs the CLI in through the browser, the
+same way you sign in to the console, and keeps short-lived credentials that
+refresh themselves for up to 12 hours.
+
 ```bash
-aws configure sso
-#   SSO session name:        k8s
-#   SSO start URL:           <the access portal URL from step 4.7>
-#   SSO region:              us-east-1
-#   SSO registration scopes: (press Enter)
-# A browser opens; approve the request. Then pick your account and the
-# AdministratorAccess role, and answer:
-#   Default client Region:   us-east-1
-#   CLI default output:      json
-#   Profile name:            k8s-admin
+aws login --profile k8s-login
+#   AWS Region: us-east-1
+# A browser opens: choose your dana-admin session (or sign in as it).
 ```
 
-Tell every tool which profile to use, then check who you are:
+Terraform's AWS provider cannot read `aws login` sessions directly yet, so add
+a second profile that asks the CLI for the credentials. Open `~/.aws/config`
+(for example `open -e ~/.aws/config`) and add at the end:
+
+```ini
+[profile k8s-admin]
+credential_process = aws configure export-credentials --profile k8s-login --format process
+region = us-east-1
+```
+
+Tell every tool to use that profile, then check who you are:
 
 ```bash
 export AWS_PROFILE=k8s-admin       # add this line to ~/.zshrc to keep it
 aws sts get-caller-identity
 ```
 
-You should see your 12-digit account id and an ARN containing
-`AWSReservedSSO_AdministratorAccess`. That ARN is a *role*, not a user: you are
-borrowing the role for a few hours. When the credentials expire, run
-`aws sso login` and carry on.
+You should see your 12-digit account id and an ARN ending in
+`user/dana-admin`. When the session expires after 12 hours, run
+`aws login --profile k8s-login` again and carry on.
 
 Next: [infra/README.md](../infra/README.md).

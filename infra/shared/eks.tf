@@ -26,7 +26,7 @@ module "eks" {
 
   # Who may use kubectl: "access entries" map an AWS identity to Kubernetes
   # permissions. This line gives cluster admin to whoever runs
-  # "terraform apply" (your SSO admin role). GitHub Actions gets its own,
+  # "terraform apply" (your dana-admin IAM user). GitHub Actions gets its own,
   # narrower entry in github.tf.
   enable_cluster_creator_admin_permissions = true
 

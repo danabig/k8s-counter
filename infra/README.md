@@ -8,7 +8,7 @@ every terminal you use here:
 
 ```bash
 export AWS_PROFILE=k8s-admin
-aws sts get-caller-identity      # if this fails: aws sso login
+aws sts get-caller-identity      # if this fails: aws login --profile k8s-login
 ```
 
 ## The layout, and why it is split up
