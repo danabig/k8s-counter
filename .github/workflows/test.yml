@@ -56,3 +56,23 @@ jobs:
 
       - name: Build the Docker image (not pushed anywhere yet)
         run: docker build --build-arg APP_VERSION=${{ github.sha }} -t counter:ci .
+
+  terraform:
+    runs-on: ubuntu-latest      # checks the infra/ code; never touches AWS
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v4
+
+      - name: Formatting (fix locally with "terraform fmt -recursive infra")
+        run: terraform fmt -check -recursive infra
+
+      - name: Validate every folder (no AWS credentials, no state)
+        run: |
+          for dir in bootstrap shared envs/staging envs/production; do
+            echo "::group::$dir"
+            terraform -chdir=infra/$dir init -backend=false -input=false
+            terraform -chdir=infra/$dir validate
+            echo "::endgroup::"
+          done
